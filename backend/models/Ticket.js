@@ -35,6 +35,10 @@ const ticketSchema = new mongoose.Schema({
   },
   managerNote: {
     type: String,
+  },
+  photo: {
+    data: { type: String },      // Base64 encoded image
+    mimeType: { type: String },  // image/jpeg, image/png
   }
 }, { timestamps: true });
 

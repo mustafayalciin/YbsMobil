@@ -2,12 +2,13 @@
 import React, { useState, useEffect } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TouchableOpacity, 
-  Dimensions, SafeAreaView, TextInput, Platform, Alert, ActivityIndicator
+  Dimensions, SafeAreaView, TextInput, Platform, Alert, ActivityIndicator, Image
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
+import * as ImagePicker from 'expo-image-picker';
 import { BACKEND_URL } from '../config';
 
 const { width } = Dimensions.get('window');
@@ -49,6 +50,7 @@ export default function CreateTicketScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [userInfo, setUserInfo] = useState(null);
+  const [photo, setPhoto] = useState(null); // { uri, base64, mimeType }
 
   useEffect(() => {
     const loadUser = async () => {
@@ -57,6 +59,72 @@ export default function CreateTicketScreen() {
     };
     loadUser();
   }, []);
+
+  // Fotoğraf seçme - Galeri
+  const pickFromGallery = async () => {
+    const { status } = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('İzin Gerekli', 'Galeriye erişim izni verilmedi.');
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      quality: 0.5,
+      base64: true,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      setPhoto({
+        uri: asset.uri,
+        base64: asset.base64,
+        mimeType: asset.mimeType || 'image/jpeg',
+      });
+    }
+  };
+
+  // Fotoğraf seçme - Kamera
+  const pickFromCamera = async () => {
+    const { status } = await ImagePicker.requestCameraPermissionsAsync();
+    if (status !== 'granted') {
+      Alert.alert('İzin Gerekli', 'Kamera erişim izni verilmedi.');
+      return;
+    }
+
+    const result = await ImagePicker.launchCameraAsync({
+      allowsEditing: true,
+      quality: 0.5,
+      base64: true,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      const asset = result.assets[0];
+      setPhoto({
+        uri: asset.uri,
+        base64: asset.base64,
+        mimeType: asset.mimeType || 'image/jpeg',
+      });
+    }
+  };
+
+  // Fotoğraf seçim menüsü
+  const handlePickPhoto = () => {
+    if (Platform.OS === 'web') {
+      pickFromGallery();
+      return;
+    }
+    Alert.alert(
+      'Fotoğraf Ekle',
+      'Fotoğrafı nereden eklemek istersiniz?',
+      [
+        { text: 'Kamera', onPress: pickFromCamera },
+        { text: 'Galeri', onPress: pickFromGallery },
+        { text: 'İptal', style: 'cancel' },
+      ]
+    );
+  };
 
   const handleSubmit = async () => {
     if (!selectedCat) {
@@ -74,12 +142,23 @@ export default function CreateTicketScreen() {
 
     try {
       setSubmitting(true);
-      await axios.post(`${BACKEND_URL}/api/tickets`, {
+
+      const requestBody = {
         category: selectedCat,
         priority: selectedPri,
         description: description.trim(),
         creatorId: userInfo._id,
-      });
+      };
+
+      // Fotoğraf varsa ekle
+      if (photo?.base64) {
+        requestBody.photo = {
+          data: photo.base64,
+          mimeType: photo.mimeType || 'image/jpeg',
+        };
+      }
+
+      await axios.post(`${BACKEND_URL}/api/tickets`, requestBody);
 
       setSubmitted(true);
       // Formu sıfırla
@@ -87,6 +166,7 @@ export default function CreateTicketScreen() {
         setSelectedCat(null);
         setSelectedPri('Düşük');
         setDescription('');
+        setPhoto(null);
         setSubmitted(false);
       }, 3000);
     } catch (error) {
@@ -125,6 +205,13 @@ export default function CreateTicketScreen() {
               <Text style={styles.successLabel}>Durum:</Text>
               <Text style={[styles.successValue, { color: '#f1c40f' }]}>Onay Bekliyor</Text>
             </View>
+            {photo && (
+              <View style={styles.successRow}>
+                <MaterialCommunityIcons name="camera" size={16} color="#2ecc71" />
+                <Text style={styles.successLabel}>Fotoğraf:</Text>
+                <Text style={[styles.successValue, { color: '#2ecc71' }]}>Eklendi ✓</Text>
+              </View>
+            )}
           </View>
           <ActivityIndicator size="small" color={THEME.accent} style={{ marginTop: 20 }} />
           <Text style={{ color: 'rgba(255,255,255,0.3)', fontSize: 11, marginTop: 8 }}>Yeni form yükleniyor...</Text>
@@ -214,6 +301,38 @@ export default function CreateTicketScreen() {
             />
           </View>
 
+          {/* 4. FOTOĞRAF EKLE (OPSİYONEL) */}
+          <View style={styles.sectionHeader}>
+            <Text style={styles.sectionNumber}>4.</Text>
+            <Text style={styles.sectionTitle}>Fotoğraf Ekle</Text>
+            <View style={styles.optionalBadge}>
+              <Text style={styles.optionalText}>İsteğe Bağlı</Text>
+            </View>
+          </View>
+
+          {!photo ? (
+            <TouchableOpacity style={styles.photoPickerBtn} onPress={handlePickPhoto} activeOpacity={0.7}>
+              <View style={styles.photoPickerInner}>
+                <View style={styles.photoIconCircle}>
+                  <MaterialCommunityIcons name="camera-plus-outline" size={32} color={THEME.accent} />
+                </View>
+                <Text style={styles.photoPickerTitle}>Fotoğraf Ekleyin</Text>
+                <Text style={styles.photoPickerSub}>Kamera veya galeriden seçin</Text>
+              </View>
+            </TouchableOpacity>
+          ) : (
+            <View style={styles.photoPreviewContainer}>
+              <Image source={{ uri: photo.uri }} style={styles.photoPreview} resizeMode="cover" />
+              <TouchableOpacity style={styles.photoRemoveBtn} onPress={() => setPhoto(null)}>
+                <MaterialCommunityIcons name="close-circle" size={28} color="#e74c3c" />
+              </TouchableOpacity>
+              <View style={styles.photoOverlayInfo}>
+                <MaterialCommunityIcons name="check-circle" size={14} color="#2ecc71" />
+                <Text style={styles.photoOverlayText}>Fotoğraf eklendi</Text>
+              </View>
+            </View>
+          )}
+
           {/* GÖNDER BUTONU */}
           <TouchableOpacity 
             style={[styles.submitBtn, submitting && { opacity: 0.6 }]} 
@@ -294,6 +413,77 @@ const styles = StyleSheet.create({
     marginBottom: 25 
   },
   textInput: { color: '#fff', fontSize: 14, minHeight: 100 },
+
+  // Fotoğraf Ekleme
+  optionalBadge: {
+    marginLeft: 8,
+    backgroundColor: 'rgba(162, 155, 254, 0.15)',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 8,
+  },
+  optionalText: { color: THEME.accent, fontSize: 10, fontWeight: '600' },
+
+  photoPickerBtn: {
+    backgroundColor: THEME.card,
+    borderRadius: 16,
+    borderWidth: 1.5,
+    borderColor: THEME.border,
+    borderStyle: 'dashed',
+    marginBottom: 25,
+    overflow: 'hidden',
+  },
+  photoPickerInner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 30,
+  },
+  photoIconCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: 'rgba(162, 155, 254, 0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  photoPickerTitle: { color: '#fff', fontSize: 14, fontWeight: '700', marginBottom: 4 },
+  photoPickerSub: { color: 'rgba(255,255,255,0.35)', fontSize: 11 },
+
+  photoPreviewContainer: {
+    borderRadius: 16,
+    overflow: 'hidden',
+    marginBottom: 25,
+    position: 'relative',
+    borderWidth: 1,
+    borderColor: 'rgba(46, 204, 113, 0.3)',
+  },
+  photoPreview: {
+    width: '100%',
+    height: 200,
+    borderRadius: 15,
+  },
+  photoRemoveBtn: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    borderRadius: 14,
+    padding: 2,
+  },
+  photoOverlayInfo: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: 'rgba(0,0,0,0.6)',
+    paddingVertical: 8,
+    paddingHorizontal: 14,
+  },
+  photoOverlayText: { color: '#2ecc71', fontSize: 12, fontWeight: '600' },
 
   submitBtn: { height: 55, borderRadius: 15, overflow: 'hidden', marginTop: 10 },
   gradientBtn: { flex: 1, justifyContent: 'center', alignItems: 'center' },

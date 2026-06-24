@@ -168,6 +168,40 @@ export default function DashboardScreen({ navigation }) {
   const renderContent = () => {
     switch (activeTab) {
       case 'Anasayfa':
+        if (userRole === 'USER') {
+          return (
+            <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollInner}>
+              <View style={styles.userWelcomeCard}>
+                <View style={styles.userWelcomeIconBox}>
+                  <MaterialCommunityIcons name="hand-wave" size={40} color={THEME.accent} />
+                </View>
+                <Text style={styles.userWelcomeTitle}>Merhaba, {userName}!</Text>
+                <Text style={styles.userWelcomeText}>
+                  HelpUP sistemine hoş geldiniz. Buradan karşılaştığınız teknik sorunlar için destek talebi oluşturabilir veya size zimmetli cihazları görüntüleyebilirsiniz.
+                </Text>
+                
+                <View style={styles.userActionRow}>
+                  <TouchableOpacity 
+                    style={[styles.userActionBtn, { backgroundColor: THEME.accent + '20', borderColor: THEME.accent + '50' }]}
+                    onPress={() => setActiveTab('Talep Oluştur')}
+                  >
+                    <MaterialCommunityIcons name="plus-circle" size={24} color={THEME.accent} />
+                    <Text style={[styles.userActionBtnText, { color: THEME.accent }]}>Yeni Talep</Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity 
+                    style={[styles.userActionBtn, { backgroundColor: THEME.success + '20', borderColor: THEME.success + '50' }]}
+                    onPress={() => setActiveTab('Taleplerim')}
+                  >
+                    <MaterialCommunityIcons name="ticket-confirmation" size={24} color={THEME.success} />
+                    <Text style={[styles.userActionBtnText, { color: THEME.success }]}>Taleplerim</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            </ScrollView>
+          );
+        }
+
         return (
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollInner}>
             <Text style={styles.sectionTitle}>HelpUP Çözüm Paneli</Text>
@@ -353,5 +387,14 @@ const styles = StyleSheet.create({
   bottomTabBar: { flexDirection: 'row', height: Platform.OS === 'ios' ? 90 : 70, backgroundColor: '#1a1a2e', borderTopWidth: 1, borderTopColor: THEME.border, justifyContent: 'space-around', alignItems: 'center', paddingBottom: Platform.OS === 'ios' ? 25 : 10 },
   tabItem: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   tabLabel: { fontSize: 9, marginTop: 4, fontWeight: '600', textAlign: 'center' },
-  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', height: 300 }
+  centered: { flex: 1, justifyContent: 'center', alignItems: 'center', height: 300 },
+  
+  // User Welcome
+  userWelcomeCard: { backgroundColor: THEME.card, borderRadius: 25, padding: 30, marginTop: 20, alignItems: 'center', borderWidth: 1, borderColor: THEME.border },
+  userWelcomeIconBox: { width: 80, height: 80, borderRadius: 40, backgroundColor: 'rgba(162, 155, 254, 0.1)', justifyContent: 'center', alignItems: 'center', marginBottom: 20 },
+  userWelcomeTitle: { color: '#fff', fontSize: 24, fontWeight: 'bold', marginBottom: 15, textAlign: 'center' },
+  userWelcomeText: { color: 'rgba(255,255,255,0.7)', fontSize: 14, lineHeight: 22, textAlign: 'center', marginBottom: 30 },
+  userActionRow: { flexDirection: 'row', gap: 15, width: '100%' },
+  userActionBtn: { flex: 1, alignItems: 'center', padding: 15, borderRadius: 15, borderWidth: 1 },
+  userActionBtnText: { marginTop: 8, fontWeight: 'bold', fontSize: 13 }
 });

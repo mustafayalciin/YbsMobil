@@ -1,5 +1,7 @@
 const express = require('express');
 const Ticket = require('../models/Ticket');
+const User = require('../models/User');
+const { sendPushNotification } = require('../utils/notificationHelper');
 
 const router = express.Router();
 
@@ -15,18 +17,56 @@ router.get('/', async (req, res) => {
 
 // Create a new ticket
 router.post('/', async (req, res) => {
-  const { category, priority, description, creatorId } = req.body;
+  const { category, priority, description, creatorId, photo } = req.body;
   try {
     // Generate a random ticket ID like #443589
     const ticketId = '#' + Math.floor(100000 + Math.random() * 900000);
     
-    const ticket = await Ticket.create({
+    const ticketData = {
       ticketId,
       category,
       priority,
       description,
       creator: creatorId,
-    });
+    };
+
+    // Opsiyonel fotoğraf ekleme
+    if (photo && photo.data) {
+      ticketData.photo = {
+        data: photo.data,
+        mimeType: photo.mimeType || 'image/jpeg',
+      };
+    }
+
+    const ticket = await Ticket.create(ticketData);
+
+    // Bildirim Gönderimi: Oluşturan kişiye (eğer push token'ı varsa) ve tüm Manager'lara
+    try {
+      const creatorUser = await User.findById(creatorId);
+      if (creatorUser && creatorUser.expoPushToken) {
+        await sendPushNotification(
+          [creatorUser.expoPushToken],
+          'Talep Oluşturuldu',
+          `Talebiniz başarıyla oluşturuldu: ${ticket.category}`,
+          { ticketId: ticket._id }
+        );
+      }
+
+      // Tüm Manager'ları bul ve bildirim gönder
+      const managers = await User.find({ role: 'MANAGER', expoPushToken: { $exists: true, $ne: null } });
+      const managerTokens = managers.map(m => m.expoPushToken);
+      if (managerTokens.length > 0) {
+        await sendPushNotification(
+          managerTokens,
+          'Yeni Talep',
+          `Yeni bir talep oluşturuldu, atamasını yapınız. Kategori: ${ticket.category}`,
+          { ticketId: ticket._id }
+        );
+      }
+    } catch (notifErr) {
+      console.error('[Bildirim Hatası] Talep oluşturma:', notifErr.message);
+    }
+
     res.status(201).json(ticket);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -108,8 +148,31 @@ router.put('/:id/approve', async (req, res) => {
         managerNote: managerNote || ''
       },
       { new: true }
-    ).populate('creator', 'name email').populate('assignee', 'name email');
+    ).populate('creator', 'name email expoPushToken').populate('assignee', 'name email expoPushToken');
     if (!ticket) return res.status(404).json({ message: 'Talep bulunamadı' });
+
+    // Bildirim Gönderimi: Admin'e ve Oluşturan kişiye
+    try {
+      if (ticket.assignee && ticket.assignee.expoPushToken) {
+        await sendPushNotification(
+          [ticket.assignee.expoPushToken],
+          'Yeni Görev Atandı',
+          `Size yeni bir talep atandı. Kategori: ${ticket.category}`,
+          { ticketId: ticket._id }
+        );
+      }
+      if (ticket.creator && ticket.creator.expoPushToken) {
+        await sendPushNotification(
+          [ticket.creator.expoPushToken],
+          'Talep Onaylandı',
+          `Talebiniz onaylandı ve bir IT personeline atandı.`,
+          { ticketId: ticket._id }
+        );
+      }
+    } catch (notifErr) {
+      console.error('[Bildirim Hatası] Talep onaylama:', notifErr.message);
+    }
+
     res.json(ticket);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -124,8 +187,23 @@ router.put('/:id/reject', async (req, res) => {
       req.params.id,
       { status: 'Reddedildi', managerNote: managerNote || '' },
       { new: true }
-    ).populate('creator', 'name email').populate('assignee', 'name email');
+    ).populate('creator', 'name email expoPushToken').populate('assignee', 'name email expoPushToken');
     if (!ticket) return res.status(404).json({ message: 'Talep bulunamadı' });
+
+    // Bildirim Gönderimi: Oluşturan kişiye
+    try {
+      if (ticket.creator && ticket.creator.expoPushToken) {
+        await sendPushNotification(
+          [ticket.creator.expoPushToken],
+          'Talep Reddedildi',
+          `Talebiniz reddedildi. Lütfen detayları kontrol edin.`,
+          { ticketId: ticket._id }
+        );
+      }
+    } catch (notifErr) {
+      console.error('[Bildirim Hatası] Talep reddetme:', notifErr.message);
+    }
+
     res.json(ticket);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -136,12 +214,40 @@ router.put('/:id/reject', async (req, res) => {
 router.put('/:id/status', async (req, res) => {
   const { status } = req.body;
   try {
+    const updateData = { status };
+
+    // Çözüldü durumuna geçince fotoğrafı veritabanından sil
+    if (status === 'Çözüldü') {
+      updateData.photo = null;
+    }
+
     const ticket = await Ticket.findByIdAndUpdate(
       req.params.id,
-      { status },
+      updateData,
       { new: true }
-    ).populate('creator', 'name email').populate('assignee', 'name email');
+    ).populate('creator', 'name email expoPushToken').populate('assignee', 'name email expoPushToken');
     if (!ticket) return res.status(404).json({ message: 'Talep bulunamadı' });
+
+    // Bildirim Gönderimi: Oluşturan kişiye
+    try {
+      if (ticket.creator && ticket.creator.expoPushToken) {
+        let title = 'Talep Güncellendi';
+        let body = `Talebinizin durumu "${status}" olarak güncellendi.`;
+        if (status === 'Çözüldü') {
+          title = 'Talep Çözüldü';
+          body = `Talebiniz başarıyla çözüldü!`;
+        }
+        await sendPushNotification(
+          [ticket.creator.expoPushToken],
+          title,
+          body,
+          { ticketId: ticket._id }
+        );
+      }
+    } catch (notifErr) {
+      console.error('[Bildirim Hatası] Durum güncelleme:', notifErr.message);
+    }
+
     res.json(ticket);
   } catch (error) {
     res.status(500).json({ message: error.message });

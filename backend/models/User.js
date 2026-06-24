@@ -19,6 +19,9 @@ const userSchema = new mongoose.Schema({
     type: String,
     enum: ['USER', 'ADMIN', 'MANAGER'],
     default: 'USER',
+  },
+  expoPushToken: {
+    type: String,
   }
 }, { timestamps: true });
 

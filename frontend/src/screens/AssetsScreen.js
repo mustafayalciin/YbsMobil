@@ -7,6 +7,7 @@ import {
 } from 'react-native';
 import { MaterialCommunityIcons, Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { BACKEND_URL } from '../config';
 
@@ -183,6 +184,7 @@ export default function AssetsScreen() {
   const [assets, setAssets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [userInfo, setUserInfo] = useState(null);
 
   // Modal durumları
   const [modalVisible, setModalVisible] = useState(false);
@@ -206,6 +208,13 @@ export default function AssetsScreen() {
   const fetchAssets = useCallback(async () => {
     try {
       setLoading(true);
+      const stored = await AsyncStorage.getItem('userInfo');
+      let currentUser = null;
+      if (stored) {
+        currentUser = JSON.parse(stored);
+        setUserInfo(currentUser);
+      }
+
       const response = await axios.get(`${BACKEND_URL}/api/assets`);
       setAssets(response.data);
     } catch (error) {
@@ -333,6 +342,11 @@ export default function AssetsScreen() {
 
   // Arama filtreleme
   const filteredAssets = assets.filter(item => {
+    // Eğer role USER ise sadece kendisine zimmetli olanları görebilir
+    if (userInfo && userInfo.role === 'USER' && item.assignedUser !== userInfo.name) {
+      return false;
+    }
+
     const q = search.toLowerCase();
     const modelName = (item.modelName || '').toLowerCase();
     const assignedName = (item.assignedUser || '').toLowerCase();
@@ -355,14 +369,16 @@ export default function AssetsScreen() {
       <View style={styles.header}>
         <View>
           <Text style={styles.title}>Varlık Yönetimi</Text>
-          <Text style={styles.subTitle}>{assets.length} Kayıtlı Varlık</Text>
+          <Text style={styles.subTitle}>{filteredAssets.length} Kayıtlı Varlık</Text>
         </View>
-        <TouchableOpacity style={styles.addBtn} onPress={openAddModal}>
-          <LinearGradient colors={THEME.buttonGrad} style={styles.addBtnGradient}>
-            <Ionicons name="add" size={20} color="#fff" />
-            <Text style={styles.addBtnText}>Yeni Ekle</Text>
-          </LinearGradient>
-        </TouchableOpacity>
+        {userInfo?.role !== 'USER' && (
+          <TouchableOpacity style={styles.addBtn} onPress={openAddModal}>
+            <LinearGradient colors={THEME.buttonGrad} style={styles.addBtnGradient}>
+              <Ionicons name="add" size={20} color="#fff" />
+              <Text style={styles.addBtnText}>Yeni Ekle</Text>
+            </LinearGradient>
+          </TouchableOpacity>
+        )}
       </View>
 
       {/* DURUM ÖZET KARTLARI */}
@@ -477,22 +493,24 @@ export default function AssetsScreen() {
                       </View>
                     )}
 
-                    <View style={styles.actionButtons}>
-                      <TouchableOpacity 
-                        style={styles.editBtn}
-                        onPress={() => openEditModal(item)}
-                      >
-                        <MaterialCommunityIcons name="pencil-outline" size={16} color={THEME.accent} />
-                        <Text style={styles.editBtnText}>Düzenle</Text>
-                      </TouchableOpacity>
-                      <TouchableOpacity 
-                        style={styles.deleteBtn}
-                        onPress={() => handleDelete(item._id)}
-                      >
-                        <MaterialCommunityIcons name="delete-outline" size={16} color="#ff6b6b" />
-                        <Text style={styles.deleteBtnText}>Sil</Text>
-                      </TouchableOpacity>
-                    </View>
+                    {userInfo?.role !== 'USER' && (
+                      <View style={styles.actionButtons}>
+                        <TouchableOpacity 
+                          style={styles.editBtn}
+                          onPress={() => openEditModal(item)}
+                        >
+                          <MaterialCommunityIcons name="pencil-outline" size={16} color={THEME.accent} />
+                          <Text style={styles.editBtnText}>Düzenle</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity 
+                          style={styles.deleteBtn}
+                          onPress={() => handleDelete(item._id)}
+                        >
+                          <MaterialCommunityIcons name="delete-outline" size={16} color="#ff6b6b" />
+                          <Text style={styles.deleteBtnText}>Sil</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
                   </View>
                 )}
               </TouchableOpacity>

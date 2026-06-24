@@ -108,4 +108,20 @@ router.put('/password', authenticate, async (req, res) => {
   }
 });
 
+// Save Expo Push Token
+router.put('/push-token', authenticate, async (req, res) => {
+  const { expoPushToken } = req.body;
+  try {
+    if (!expoPushToken) {
+      return res.status(400).json({ message: 'Push token gerekli' });
+    }
+    await User.findByIdAndUpdate(req.user._id, { expoPushToken });
+    console.log(`[Push Token] Kaydedildi: ${req.user.name} -> ${expoPushToken}`);
+    res.json({ message: 'Push token kaydedildi' });
+  } catch (error) {
+    console.error('[Push Token] Kayıt hatası:', error.message);
+    res.status(500).json({ message: error.message });
+  }
+});
+
 module.exports = router;

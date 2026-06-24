@@ -3,7 +3,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TouchableOpacity, 
   Dimensions, Platform, ActivityIndicator, Modal, TextInput, Alert,
-  LayoutAnimation, UIManager
+  LayoutAnimation, UIManager, Image
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -234,6 +234,20 @@ const TicketDetailModal = ({ ticket, visible, onClose, isManager, admins, onRefr
               </View>
             </View>
 
+            {/* Fotoğraf */}
+            {ticket.photo && ticket.photo.data ? (
+              <View style={styles.photoSection}>
+                <Text style={styles.sectionLabel}>Eklenen Fotoğraf</Text>
+                <View style={styles.photoBox}>
+                  <Image
+                    source={{ uri: `data:${ticket.photo.mimeType || 'image/jpeg'};base64,${ticket.photo.data}` }}
+                    style={styles.photoImage}
+                    resizeMode="contain"
+                  />
+                </View>
+              </View>
+            ) : null}
+
             {/* Manager Notu */}
             {ticket.managerNote ? (
               <View style={styles.managerNoteSection}>
@@ -356,7 +370,7 @@ const TicketDetailModal = ({ ticket, visible, onClose, isManager, admins, onRefr
             {/* ==========================================
                 ADMIN / IT PERSONELİ AKSİYONLARI
                 ========================================== */}
-            {ticket.status === 'Onaylandı' && (
+            {ticket.status === 'Onaylandı' && (userInfo?.role === 'ADMIN' || userInfo?.role === 'MANAGER') && (
               <View style={styles.managerActions}>
                 <Text style={styles.sectionLabel}>Durumu Güncelle</Text>
                 <TouchableOpacity onPress={() => handleStatusChange('İşlemde')}>
@@ -368,7 +382,7 @@ const TicketDetailModal = ({ ticket, visible, onClose, isManager, admins, onRefr
               </View>
             )}
 
-            {ticket.status === 'İşlemde' && (
+            {ticket.status === 'İşlemde' && (userInfo?.role === 'ADMIN' || userInfo?.role === 'MANAGER') && (
               <View style={styles.managerActions}>
                 <Text style={styles.sectionLabel}>Durumu Güncelle</Text>
                 <TouchableOpacity onPress={() => handleStatusChange('Çözüldü')}>
@@ -431,22 +445,27 @@ export default function TicketsScreen() {
     fetchTickets();
   }, [fetchTickets]);
 
+  // Rol kısıtlaması: USER ise sadece kendi oluşturduğu talepleri görsün
+  const baseTickets = userInfo?.role === 'USER' 
+    ? tickets.filter(t => t.creator?._id === userInfo?._id || t.creator === userInfo?._id)
+    : tickets;
+
   // Filtrele
   const filteredTickets = filterStatus === 'all'
-    ? tickets
+    ? baseTickets
     : filterStatus === 'assigned_to_me'
-      ? tickets.filter(t => t.assignee?._id === userInfo?._id || t.assignee === userInfo?._id)
-      : tickets.filter(t => t.status === filterStatus);
+      ? baseTickets.filter(t => t.assignee?._id === userInfo?._id || t.assignee === userInfo?._id)
+      : baseTickets.filter(t => t.status === filterStatus);
 
   // Durum sayıları
   const statusCounts = {
-    all: tickets.length,
-    'assigned_to_me': tickets.filter(t => t.assignee?._id === userInfo?._id || t.assignee === userInfo?._id).length,
-    'Onay Bekliyor': tickets.filter(t => t.status === 'Onay Bekliyor').length,
-    'Onaylandı': tickets.filter(t => t.status === 'Onaylandı').length,
-    'İşlemde': tickets.filter(t => t.status === 'İşlemde').length,
-    'Çözüldü': tickets.filter(t => t.status === 'Çözüldü').length,
-    'Reddedildi': tickets.filter(t => t.status === 'Reddedildi').length,
+    all: baseTickets.length,
+    'assigned_to_me': baseTickets.filter(t => t.assignee?._id === userInfo?._id || t.assignee === userInfo?._id).length,
+    'Onay Bekliyor': baseTickets.filter(t => t.status === 'Onay Bekliyor').length,
+    'Onaylandı': baseTickets.filter(t => t.status === 'Onaylandı').length,
+    'İşlemde': baseTickets.filter(t => t.status === 'İşlemde').length,
+    'Çözüldü': baseTickets.filter(t => t.status === 'Çözüldü').length,
+    'Reddedildi': baseTickets.filter(t => t.status === 'Reddedildi').length,
   };
 
   const openTicket = (ticket) => {
@@ -678,6 +697,17 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.06)',
   },
   descriptionText: { color: 'rgba(255,255,255,0.7)', fontSize: 13, lineHeight: 20 },
+
+  // Photo Section
+  photoSection: { marginBottom: 12 },
+  photoBox: {
+    borderRadius: 14, overflow: 'hidden',
+    borderWidth: 1, borderColor: 'rgba(162, 155, 254, 0.2)',
+  },
+  photoImage: {
+    width: '100%', height: 250, borderRadius: 13,
+    backgroundColor: 'rgba(0,0,0,0.2)',
+  },
 
   // Manager Note
   managerNoteSection: { marginBottom: 12 },

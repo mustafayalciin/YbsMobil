@@ -9,6 +9,7 @@ import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
 import { BACKEND_URL } from '../config';
+import { registerForPushNotificationsAsync, savePushTokenToBackend } from '../services/notificationService';
 
 const THEME_COLORS = {
   bgStart: '#0f0c29',
@@ -88,6 +89,12 @@ export default function LoginScreen({ navigation }) {
       await AsyncStorage.setItem('token', response.data.token);
       await AsyncStorage.setItem('userInfo', JSON.stringify(response.data));
       
+      // Bildirim Token'ını al ve kaydet
+      const expoPushToken = await registerForPushNotificationsAsync();
+      if (expoPushToken) {
+        await savePushTokenToBackend(expoPushToken, response.data.token);
+      }
+      
       navigation.navigate('Dashboard');
     } catch (error) {
       Alert.alert('Giriş Başarısız', error.response?.data?.message || 'Geçersiz e-posta veya şifre.');
@@ -108,6 +115,12 @@ export default function LoginScreen({ navigation }) {
       
       await AsyncStorage.setItem('token', response.data.token);
       await AsyncStorage.setItem('userInfo', JSON.stringify(response.data));
+      
+      // Bildirim Token'ını al ve kaydet
+      const expoPushToken = await registerForPushNotificationsAsync();
+      if (expoPushToken) {
+        await savePushTokenToBackend(expoPushToken, response.data.token);
+      }
       
       Alert.alert("Başarılı", "Kayıt tamamlandı.");
       navigation.navigate('Dashboard');
