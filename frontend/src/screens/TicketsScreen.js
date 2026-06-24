@@ -434,11 +434,14 @@ export default function TicketsScreen() {
   // Filtrele
   const filteredTickets = filterStatus === 'all'
     ? tickets
-    : tickets.filter(t => t.status === filterStatus);
+    : filterStatus === 'assigned_to_me'
+      ? tickets.filter(t => t.assignee?._id === userInfo?._id || t.assignee === userInfo?._id)
+      : tickets.filter(t => t.status === filterStatus);
 
   // Durum sayıları
   const statusCounts = {
     all: tickets.length,
+    'assigned_to_me': tickets.filter(t => t.assignee?._id === userInfo?._id || t.assignee === userInfo?._id).length,
     'Onay Bekliyor': tickets.filter(t => t.status === 'Onay Bekliyor').length,
     'Onaylandı': tickets.filter(t => t.status === 'Onaylandı').length,
     'İşlemde': tickets.filter(t => t.status === 'İşlemde').length,
@@ -465,6 +468,7 @@ export default function TicketsScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
           {[
             { key: 'all', label: 'Tümü' },
+            { key: 'assigned_to_me', label: '👤 Bana Atanan' },
             { key: 'Onay Bekliyor', label: '⏳ Onay Bekliyor' },
             { key: 'Onaylandı', label: '✅ Onaylandı' },
             { key: 'İşlemde', label: '🔧 İşlemde' },

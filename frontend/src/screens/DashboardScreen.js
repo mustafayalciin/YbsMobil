@@ -130,7 +130,9 @@ export default function DashboardScreen({ navigation }) {
 
   // Sayfa yüklendiğinde ve Anasayfa sekmesine her geçtiğinde verileri çek
   React.useEffect(() => {
-    fetchDashboardData();
+    if (activeTab === 'Anasayfa') {
+      fetchDashboardData();
+    }
   }, [activeTab]);
 
   const userName = userInfo?.name || 'Kullanıcı';
@@ -184,11 +186,11 @@ export default function DashboardScreen({ navigation }) {
                 </View>
                 <View style={styles.barContainer}>
                   {(stats.categoryStats || []).length > 0 ? (
-                    stats.categoryStats.map((cat, index) => {
+                    [...stats.categoryStats].sort((a, b) => (a._id || '').localeCompare(b._id || '')).map((cat, index) => {
                       const colors = ['#a29bfe', '#2ecc71', '#e74c3c', '#f1c40f', '#e67e22', '#9b59b6'];
                       const barHeight = Math.max(((cat.open + cat.closed) / maxBarValue) * 120, 10);
                       return (
-                        <View key={index} style={{ alignItems: 'center' }}>
+                        <View key={cat._id || index} style={{ alignItems: 'center' }}>
                           <View style={[styles.bar, { height: barHeight, backgroundColor: colors[index % colors.length] }]} />
                           <Text style={{ color: 'rgba(255,255,255,0.4)', fontSize: 8, marginTop: 4 }} numberOfLines={1}>
                             {(cat._id || '').substring(0, 8)}

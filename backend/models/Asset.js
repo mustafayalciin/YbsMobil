@@ -4,6 +4,7 @@ const assetSchema = new mongoose.Schema({
   type: {
     type: String,
     required: true,
+    enum: ['LAPTOP', 'MONİTÖR', 'TELEFON', 'TABLET', 'YAZICI', 'KLAVYE', 'MOUSE', 'DİĞER'],
   },
   modelName: {
     type: String,
@@ -20,7 +21,8 @@ const assetSchema = new mongoose.Schema({
   },
   status: {
     type: String,
-    default: 'Boşta',
+    enum: ['Zimmetli', 'Depoda', 'Arızalı'],
+    default: 'Depoda',
   }
 }, { timestamps: true });
 

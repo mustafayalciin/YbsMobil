@@ -61,7 +61,8 @@ router.get('/stats', async (req, res) => {
           open: { $sum: { $cond: [{ $and: [{ $ne: ['$status', 'Çözüldü'] }, { $ne: ['$status', 'Reddedildi'] }] }, 1, 0] } },
           closed: { $sum: { $cond: [{ $eq: ['$status', 'Çözüldü'] }, 1, 0] } }
         }
-      }
+      },
+      { $sort: { _id: 1 } }
     ]);
 
     // Son aktif talepler (en son 5 tanesi)
