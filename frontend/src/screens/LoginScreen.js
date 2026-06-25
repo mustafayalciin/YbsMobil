@@ -1,12 +1,14 @@
+//screens/LoginScreen.js
 import React, { useState } from 'react';
 import { 
   StyleSheet, Text, View, TextInput, TouchableOpacity, 
-  KeyboardAvoidingView, Platform, ScrollView, Modal, Alert 
+  KeyboardAvoidingView, Platform, ScrollView, Modal, Alert, Linking 
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
+import { BACKEND_URL } from '../config';
 
 const THEME_COLORS = {
   bgStart: '#0f0c29',
@@ -55,7 +57,6 @@ const CustomInput = ({
   </View>
 );
 
-const BACKEND_URL = Platform.OS === 'web' ? 'http://localhost:5000' : 'http://172.20.10.2:5000';
 
 export default function LoginScreen({ navigation }) {
   const [view, setView] = useState('login');
@@ -112,6 +113,39 @@ export default function LoginScreen({ navigation }) {
       navigation.navigate('Dashboard');
     } catch (error) {
       Alert.alert('Kayıt Başarısız', error.response?.data?.message || 'Bir hata oluştu.');
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    if (!forgotEmail) {
+      Alert.alert('Hata', 'Lütfen e-posta adresinizi girin.');
+      return;
+    }
+    try {
+      const response = await axios.post(`${BACKEND_URL}/api/auth/forgot-password`, {
+        email: forgotEmail
+      });
+
+      if (response.data.previewUrl) {
+        Alert.alert(
+          "Test Maili Gönderildi", 
+          "Gerçek bir mail bağlamadığınız için bağlantı test sunucusuna gitti.\n\nSıfırlama ekranını tarayıcınızda görmek ister misiniz?",
+          [
+            { text: "Hayır", onPress: () => setView('login') },
+            { text: "Evet, Aç", onPress: () => {
+                Linking.openURL(response.data.previewUrl);
+                setView('login');
+              } 
+            }
+          ]
+        );
+      } else {
+        Alert.alert("Başarılı", response.data.message, [{ text: "Tamam", onPress: () => setView('login') }]);
+      }
+      
+      setForgotEmail('');
+    } catch (error) {
+      Alert.alert('İşlem Başarısız', error.response?.data?.message || 'Bir hata oluştu.');
     }
   };
 
@@ -217,7 +251,11 @@ export default function LoginScreen({ navigation }) {
                 <Text style={styles.infoText}>E-posta adresinizi girin, size bir sıfırlama linki gönderelim.</Text>
                 <Text style={styles.label}>E-posta Adresi</Text>
                 <CustomInput value={forgotEmail} onChangeText={setForgotEmail} icon="mail-outline" placeholder="ornek@mail.com" type="email-address" />
-                <TouchableOpacity style={[styles.mainButton, styles.webPointer]}><LinearGradient colors={THEME_COLORS.buttonGrad} style={styles.staticBtn}><Text style={styles.btnText}>Sıfırlama Bağlantısı Gönder</Text></LinearGradient></TouchableOpacity>
+                <TouchableOpacity style={[styles.mainButton, styles.webPointer]} onPress={handleForgotPassword}>
+                  <LinearGradient colors={THEME_COLORS.buttonGrad} style={styles.staticBtn}>
+                    <Text style={styles.btnText}>Sıfırlama Bağlantısı Gönder</Text>
+                  </LinearGradient>
+                </TouchableOpacity>
                 <TouchableOpacity onPress={() => setView('login')} style={[styles.backBtn, styles.webPointer]}><Ionicons name="arrow-back" size={16} color="white" /><Text style={styles.backBtnText}> Giriş Sayfasına Dön</Text></TouchableOpacity>
               </>
             )}

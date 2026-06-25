@@ -1,3 +1,4 @@
+//screens/ProfileScreen.js
 import React, { useState, useEffect } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TextInput, 
@@ -7,9 +8,9 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
+import { BACKEND_URL } from '../config';
 
 const { width } = Dimensions.get('window');
-const BACKEND_URL = Platform.OS === 'web' ? 'http://localhost:5000' : 'http://172.20.10.2:5000';
 
 const THEME = {
   bg: ['#0f0c29', '#302b63'],

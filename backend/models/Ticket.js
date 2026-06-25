@@ -35,6 +35,10 @@ const ticketSchema = new mongoose.Schema({
   },
   managerNote: {
     type: String,
+  },
+  imagePath: {
+    type: String,
+    default: null,
   }
 }, { timestamps: true });
 

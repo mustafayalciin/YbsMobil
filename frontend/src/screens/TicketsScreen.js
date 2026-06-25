@@ -1,20 +1,21 @@
+//screens/TicketsScreen.js
 import React, { useState, useEffect, useCallback } from 'react';
 import { 
   StyleSheet, Text, View, ScrollView, TouchableOpacity, 
   Dimensions, Platform, ActivityIndicator, Modal, TextInput, Alert,
-  LayoutAnimation, UIManager
+  LayoutAnimation, UIManager, Image
 } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import axios from 'axios';
+import { BACKEND_URL } from '../config';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
 
 const { width } = Dimensions.get('window');
-const BACKEND_URL = Platform.OS === 'web' ? 'http://localhost:5000' : 'http://172.20.10.2:5000';
 
 const THEME = {
   card: 'rgba(255, 255, 255, 0.05)',
@@ -97,7 +98,7 @@ const ProgressTracker = ({ currentStatus }) => {
 // ============================================
 // TALEP DETAY MODALI
 // ============================================
-const TicketDetailModal = ({ ticket, visible, onClose, isManager, admins, onRefresh }) => {
+const TicketDetailModal = ({ ticket, visible, onClose, isManager, isUser, admins, onRefresh }) => {
   const [approveNote, setApproveNote] = useState('');
   const [selectedAdmin, setSelectedAdmin] = useState('');
   const [showApproveForm, setShowApproveForm] = useState(false);
@@ -233,6 +234,20 @@ const TicketDetailModal = ({ ticket, visible, onClose, isManager, admins, onRefr
               </View>
             </View>
 
+            {/* Fotoğraf */}
+            {ticket.imagePath ? (
+              <View style={styles.photoSection}>
+                <Text style={styles.sectionLabel}>Eklenen Fotoğraf</Text>
+                <View style={styles.photoBox}>
+                  <Image
+                    source={{ uri: `${BACKEND_URL}/${ticket.imagePath}` }}
+                    style={styles.ticketImage}
+                    resizeMode="contain"
+                  />
+                </View>
+              </View>
+            ) : null}
+
             {/* Manager Notu */}
             {ticket.managerNote ? (
               <View style={styles.managerNoteSection}>
@@ -355,7 +370,7 @@ const TicketDetailModal = ({ ticket, visible, onClose, isManager, admins, onRefr
             {/* ==========================================
                 ADMIN / IT PERSONELİ AKSİYONLARI
                 ========================================== */}
-            {ticket.status === 'Onaylandı' && (
+            {!isUser && ticket.status === 'Onaylandı' && (
               <View style={styles.managerActions}>
                 <Text style={styles.sectionLabel}>Durumu Güncelle</Text>
                 <TouchableOpacity onPress={() => handleStatusChange('İşlemde')}>
@@ -367,7 +382,7 @@ const TicketDetailModal = ({ ticket, visible, onClose, isManager, admins, onRefr
               </View>
             )}
 
-            {ticket.status === 'İşlemde' && (
+            {!isUser && ticket.status === 'İşlemde' && (
               <View style={styles.managerActions}>
                 <Text style={styles.sectionLabel}>Durumu Güncelle</Text>
                 <TouchableOpacity onPress={() => handleStatusChange('Çözüldü')}>
@@ -398,6 +413,7 @@ export default function TicketsScreen() {
   const [filterStatus, setFilterStatus] = useState('all');
 
   const isManager = userInfo?.role === 'MANAGER';
+  const isAdmin = userInfo?.role === 'ADMIN';
 
   const fetchTickets = useCallback(async () => {
     try {
@@ -415,10 +431,15 @@ export default function TicketsScreen() {
             setAdmins(adminsRes.data);
           } catch (e) { console.log('Admin listesi alınamadı'); }
         }
-      }
 
-      const response = await axios.get(`${BACKEND_URL}/api/tickets`);
-      setTickets(response.data);
+        // USER rolü → sadece kendi talepleri
+        const url = user.role === 'USER'
+          ? `${BACKEND_URL}/api/tickets?creatorId=${user._id}`
+          : `${BACKEND_URL}/api/tickets`;
+
+        const response = await axios.get(url);
+        setTickets(response.data);
+      }
     } catch (error) {
       console.log('Talepler çekilemedi:', error);
     } finally {
@@ -431,13 +452,20 @@ export default function TicketsScreen() {
   }, [fetchTickets]);
 
   // Filtrele
-  const filteredTickets = filterStatus === 'all'
-    ? tickets
-    : tickets.filter(t => t.status === filterStatus);
+  const filteredTickets = filterStatus === 'assigned_to_me'
+    ? tickets.filter(t => t.assignee?._id === userInfo?._id || t.assignee?.toString() === userInfo?._id)
+    : filterStatus === 'all'
+      ? tickets
+      : tickets.filter(t => t.status === filterStatus);
 
   // Durum sayıları
+  const assignedToMeCount = tickets.filter(t =>
+    t.assignee?._id === userInfo?._id || t.assignee?.toString() === userInfo?._id
+  ).length;
+
   const statusCounts = {
     all: tickets.length,
+    assigned_to_me: assignedToMeCount,
     'Onay Bekliyor': tickets.filter(t => t.status === 'Onay Bekliyor').length,
     'Onaylandı': tickets.filter(t => t.status === 'Onaylandı').length,
     'İşlemde': tickets.filter(t => t.status === 'İşlemde').length,
@@ -455,7 +483,7 @@ export default function TicketsScreen() {
       <View style={styles.headerArea}>
         <Text style={styles.headerTitle}>📋 Talepler</Text>
         <Text style={styles.headerSub}>
-          {isManager ? 'Tüm talepleri yönetin' : 'Sistemdeki talepler'} ({tickets.length} kayıt)
+          {isManager ? 'Tüm talepleri yönetin' : userInfo?.role === 'USER' ? 'Kendi taleplerim' : 'Sistemdeki talepler'} ({tickets.length} kayıt)
         </Text>
       </View>
 
@@ -464,6 +492,7 @@ export default function TicketsScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filterScroll}>
           {[
             { key: 'all', label: 'Tümü' },
+            ...(isAdmin ? [{ key: 'assigned_to_me', label: '📌 Bana Atanan', highlight: true }] : []),
             { key: 'Onay Bekliyor', label: '⏳ Onay Bekliyor' },
             { key: 'Onaylandı', label: '✅ Onaylandı' },
             { key: 'İşlemde', label: '🔧 İşlemde' },
@@ -472,10 +501,14 @@ export default function TicketsScreen() {
           ].map(f => (
             <TouchableOpacity
               key={f.key}
-              style={[styles.filterChip, filterStatus === f.key && styles.filterChipActive]}
+              style={[
+                styles.filterChip,
+                filterStatus === f.key && styles.filterChipActive,
+                f.highlight && filterStatus !== f.key && styles.filterChipHighlight,
+              ]}
               onPress={() => setFilterStatus(f.key)}
             >
-              <Text style={[styles.filterChipText, filterStatus === f.key && styles.filterChipTextActive]}>
+              <Text style={[styles.filterChipText, filterStatus === f.key && styles.filterChipTextActive, f.highlight && filterStatus !== f.key && styles.filterChipTextHighlight]}>
                 {f.label} ({statusCounts[f.key] || 0})
               </Text>
             </TouchableOpacity>
@@ -564,6 +597,7 @@ export default function TicketsScreen() {
         visible={!!selectedTicket}
         onClose={() => setSelectedTicket(null)}
         isManager={isManager}
+        isUser={userInfo?.role === 'USER'}
         admins={admins}
         onRefresh={fetchTickets}
       />
@@ -595,6 +629,9 @@ const styles = StyleSheet.create({
   filterChipActive: { backgroundColor: THEME.accent + '25', borderColor: THEME.accent },
   filterChipText: { color: 'rgba(255,255,255,0.5)', fontSize: 11, fontWeight: '600' },
   filterChipTextActive: { color: '#fff' },
+  filterChipHighlight: { backgroundColor: 'rgba(241,196,15,0.1)', borderColor: 'rgba(241,196,15,0.4)' },
+  filterChipTextHighlight: { color: '#f1c40f' },
+
 
   // List
   listContainer: { paddingHorizontal: 15, paddingBottom: 100 },
@@ -682,6 +719,15 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(241,196,15,0.15)',
   },
   managerNoteText: { color: 'rgba(255,255,255,0.6)', fontSize: 12, flex: 1, lineHeight: 18 },
+
+  // Photo Section
+  photoSection: { marginBottom: 12 },
+  photoBox: {
+    borderRadius: 14, overflow: 'hidden', borderWidth: 1,
+    borderColor: 'rgba(162,155,254,0.25)', backgroundColor: 'rgba(0,0,0,0.3)',
+  },
+  ticketImage: { width: '100%', height: 220 },
+
 
   // Manager Actions
   managerActions: { marginTop: 10, marginBottom: 16 },

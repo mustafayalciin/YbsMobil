@@ -30,4 +30,30 @@ router.post('/', async (req, res) => {
   }
 });
 
+// Update an asset
+router.put('/:id', async (req, res) => {
+  try {
+    const asset = await Asset.findByIdAndUpdate(
+      req.params.id,
+      req.body,
+      { new: true, runValidators: true }
+    );
+    if (!asset) return res.status(404).json({ message: 'Varlık bulunamadı' });
+    res.json(asset);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
+// Delete an asset
+router.delete('/:id', async (req, res) => {
+  try {
+    const asset = await Asset.findByIdAndDelete(req.params.id);
+    if (!asset) return res.status(404).json({ message: 'Varlık bulunamadı' });
+    res.json({ message: 'Varlık başarıyla silindi' });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
 module.exports = router;
