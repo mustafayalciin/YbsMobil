@@ -133,6 +133,9 @@ function AdminHome({ stats, loading }) {
                   const barHeight = Math.max(((cat.open + cat.closed) / maxBarValue) * 200, 10);
                   return (
                     <View key={i} style={{ alignItems: 'center' }}>
+                      <Text style={{ color: '#fff', fontSize: 11, fontWeight: 'bold', marginBottom: 6 }}>
+                        {cat.open + cat.closed}
+                      </Text>
                       <View style={[styles.bar, { height: barHeight, backgroundColor: colors[i % colors.length] }]} />
                       <Text style={{ color: 'rgba(255,255,255,0.6)', fontSize: 10, marginTop: 6 }} numberOfLines={1}>
                         {(cat._id || '').substring(0, 8)}

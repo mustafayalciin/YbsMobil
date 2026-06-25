@@ -183,7 +183,7 @@ router.put('/:id/revoke', authenticate, requireManager, async (req, res) => {
 // ==========================================
 router.get('/admins', authenticate, requireManager, async (req, res) => {
   try {
-    const admins = await User.find({ role: { $in: ['ADMIN', 'MANAGER'] } })
+    const admins = await User.find({ role: 'ADMIN' })
       .select('name email role')
       .sort({ name: 1 });
     res.json(admins);
